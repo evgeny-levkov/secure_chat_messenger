@@ -1,11 +1,14 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QLineEdit, QPushButton, QHBoxLayout, QComboBox, QMenu
-from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtGui import QShortcut, QKeySequence
-from ...viewmodel.client_viewmodel import ClientViewModel
-from ..widgets.message_widget import MessageWidget
-from common.models.message_model import MessageModel
-from PyQt6.QtCore import Qt, pyqtSignal, QPoint
-import datetime
+from PyQt6.QtWidgets                    import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, 
+                                                QLineEdit, QPushButton, QHBoxLayout, QComboBox, QMenu)
+from PyQt6.QtGui                        import QKeySequence, QShortcut
+from PyQt6.QtGui                        import QShortcut, QKeySequence
+
+from common.dto.edit_message_result import EditMessageResult
+from ...viewmodel.client_viewmodel      import ClientViewModel
+from ..widgets.message_widget           import MessageWidget
+from common.models.message_model        import MessageModel
+from PyQt6.QtCore                       import Qt, pyqtSignal, QPoint
+from common.dto.restore_result                          import RestoreResult
 
 
 class CurrentChatPanel(QWidget):
@@ -16,6 +19,7 @@ class CurrentChatPanel(QWidget):
         super().__init__()
         self.viewmodel = viewmodel
         self.initialize_ui()
+        self.viewmodel.sended_message.connect(self.update_my_message)
         self.selected_user_id: int | None = None
         self.edited_message_text: str | None = None
         self.edited_id: str | None = None
@@ -40,12 +44,14 @@ class CurrentChatPanel(QWidget):
         self.main_box.addWidget(self.history_message)
         self.main_box.addLayout(self.lower_panel)
         self.viewmodel.message.connect(self.update_my_message)
-        self.viewmodel.deleted_message.connect(self.update_changed_messages)
-        self.viewmodel.edited_message.connect(self.update_changed_messages)
-        self.viewmodel.undo_delete_message.connect(self.update_changed_messages)
-        self.viewmodel.undo_edit_message.connect(self.update_changed_messages)
-        self.viewmodel.server_deleted_message.connect(self.server_delete_message)
-        self.viewmodel.server_edited_message.connect(self.server_edite_message)
+        self.viewmodel.local_deleted_message.connect(self.update_changed_messages)
+        self.viewmodel.local_edited_message.connect(self.update_changed_messages)
+        self.viewmodel.local_undo_deleted_message.connect(self.update_changed_messages)
+        self.viewmodel.local_undo_edited_message.connect(self.update_changed_messages)
+        self.viewmodel.server_deleted_message.connect(self.server_delete_or_undo_message)
+        self.viewmodel.server_undo_deleted_message.connect(self.server_delete_or_undo_message)
+        self.viewmodel.server_edited_message.connect(self.server_edite_or_undo_message)
+        self.viewmodel.server_undo_edited_message.connect(self.server_edite_or_undo_message)
         self.shortcut_undo = QShortcut(QKeySequence("Ctrl+Z"), self)
         self.shortcut_undo.activated.connect(self.undo)
         self.shortcut_redo = QShortcut(QKeySequence("Ctrl+Shift+Z"), self)
@@ -57,33 +63,35 @@ class CurrentChatPanel(QWidget):
             self.history_message.clear()
         self.selected_user_id = selected_user_id
         hisory = self.viewmodel.get_history(self.viewmodel.my_id, selected_user_id)
-        for messege in (hisory or []):
-            if messege.sender == self.viewmodel.my_id:
+        for message in (hisory or []):
+            if message.sender == self.viewmodel.my_id:
                 item = QListWidgetItem()
-                widget = MessageWidget(messege, True)
+                widget = MessageWidget(message, True)
                 item.setSizeHint(widget.sizeHint())
-                item.setData(Qt.ItemDataRole.UserRole, messege.uuid)
-                item.setData(Qt.ItemDataRole.UserRole+1, messege.message)
+                item.setData(Qt.ItemDataRole.UserRole, message.uuid)
+                item.setData(Qt.ItemDataRole.UserRole+1, message.message)
+                item.setData(Qt.ItemDataRole.UserRole+2, message.sender)
                 self.history_message.addItem(item)
                 self.history_message.setItemWidget(item, widget)
             else:
                 item = QListWidgetItem()
-                widget = MessageWidget(messege, False)
+                widget = MessageWidget(message, False)
                 item.setSizeHint(widget.sizeHint())
-                item.setData(Qt.ItemDataRole.UserRole, messege.uuid)
-                item.setData(Qt.ItemDataRole.UserRole+1, messege.message)
+                item.setData(Qt.ItemDataRole.UserRole, message.uuid)
+                item.setData(Qt.ItemDataRole.UserRole+1, message.message)
+                item.setData(Qt.ItemDataRole.UserRole+2, message.sender)
                 self.history_message.addItem(item)
                 self.history_message.setItemWidget(item, widget)
         self.history_message.scrollToBottom()
 
     def send_message(self) -> None:
         if self.edited_message_text is not None:
-            self.viewmodel.edit_message(self.new_messege.text(), self.edited_id)
+            self.viewmodel.user_edit_message(self.edited_id, self.new_messege.text())
             self.edited_message_text = None
             self.edited_id = None
             self.new_messege.clear()
         elif self.selected_user_id != None and self.new_messege.text().strip() != '':
-            self.viewmodel.send_message(self.new_messege.text(), self.selected_user_id, self.viewmodel.my_name, self.fernet.currentText())
+            self.viewmodel.send_message(self.new_messege.text(), self.selected_user_id, self.fernet.currentText())
             self.new_messege.clear()
 
     def update_my_message(self, message: MessageModel) -> None:
@@ -95,6 +103,7 @@ class CurrentChatPanel(QWidget):
             item.setSizeHint(widget.sizeHint())
             item.setData(Qt.ItemDataRole.UserRole, message.uuid)
             item.setData(Qt.ItemDataRole.UserRole+1, message.message)
+            item.setData(Qt.ItemDataRole.UserRole+2, message.sender)
             self.history_message.addItem(item)
             self.history_message.setItemWidget(item, widget)
         else:
@@ -103,6 +112,7 @@ class CurrentChatPanel(QWidget):
             item.setSizeHint(widget.sizeHint())
             item.setData(Qt.ItemDataRole.UserRole, message.uuid)
             item.setData(Qt.ItemDataRole.UserRole+1, message.message)
+            item.setData(Qt.ItemDataRole.UserRole+2, message.sender)
             self.history_message.addItem(item)
             self.history_message.setItemWidget(item, widget)
         self.history_message.scrollToBottom()
@@ -110,6 +120,8 @@ class CurrentChatPanel(QWidget):
     def _show_context_menu(self, pos: QPoint) -> None:
         item = self.history_message.itemAt(pos)
         if item is None:
+            return
+        if self.viewmodel.my_id != item.data(Qt.ItemDataRole.UserRole + 2):
             return
         menu = QMenu(self)
         action_edit = menu.addAction("Редактировать")
@@ -122,7 +134,7 @@ class CurrentChatPanel(QWidget):
             self.new_messege.setText(self.edited_message_text)
         elif action == action_delete:
             menu.close()
-            self.viewmodel.delete_message(item.data(Qt.ItemDataRole.UserRole))
+            self.viewmodel.user_delete_message(item.data(Qt.ItemDataRole.UserRole))
 
     def update_changed_messages(self, *args) -> None:
         if self.selected_user_id is not None:
@@ -131,13 +143,13 @@ class CurrentChatPanel(QWidget):
             pass
 
     def undo(self) -> None:
-        self.viewmodel.undo()
+        self.viewmodel.undo_entry_point_operations()
 
     def redo(self) -> None:
-        self.viewmodel.redo()
+        self.viewmodel.redo_entry_point_operations()
 
-    def server_delete_message(self, uuid: str) -> None:
-        self.update_changed_messages(uuid)
+    def server_delete_or_undo_message(self, res: RestoreResult) -> None:
+        self.update_changed_messages(res)
 
-    def server_edite_message(self, uuid: str, message: str) -> None:
-        self.update_changed_messages(uuid, message)
+    def server_edite_or_undo_message(self, res: EditMessageResult | RestoreResult) -> None:
+        self.update_changed_messages(res.uuid, res.message)

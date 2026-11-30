@@ -1,46 +1,66 @@
-from PyQt6.QtCore import pyqtSignal, QObject
-from ..services.base_client_service import BaseClientService
-from common.models.message_model import MessageModel
-from ..repositories.base_client_message_repository import BaseClientMessageRepository
-from ..encryption.encryption_factory import EncryptionFactory
-from ..encryption.base_encryption import BaseEncryption
-from datetime import datetime
-from Cryptodome.Cipher import PKCS1_OAEP
-from Cryptodome.PublicKey import RSA
+from PyQt6.QtCore                                       import pyqtSignal, QObject
+from ..services.base_client_service                     import BaseClientService
+from common.models.message_model                        import MessageModel
+from ..repositories.base_client_message_repository      import BaseClientMessageRepository
+from ..encryption.encryption_factory                    import EncryptionFactory
+from ..encryption.base_encryption                       import BaseEncryption
+from datetime                                           import datetime
+from Cryptodome.Cipher                                  import PKCS1_OAEP
+from Cryptodome.PublicKey                               import RSA
+from ..commands.local_command_manager                   import LocalCommandManager
+from ..commands.local_edit_command                      import LocalEditCommand
+from ..commands.local_delete_command                    import LocalDeleteCommand
+from common.dto.reg_auth_result                         import RegAuthResult
+from common.dto.public_key_result                       import PublicKeyResult
+from common.dto.restore_result                          import RestoreResult
+from common.dto.delete_result                           import DeleteResult
+from common.dto.message_result                          import MessageResult
+from common.dto.found_user_result                       import FoundUserResult
+from common.dto.edit_message_result                     import EditMessageResult
+from client.viewmodel.action_model                      import ActionModel
+from uuid                                               import uuid4
 import base64
-from ..commands.local_command_manager import LocalCommandManager
-from ..commands.local_edit_command import LocalEditCommand
-from ..commands.local_delete_command import LocalDeleteCommand
-from uuid import uuid4
 
 
 class ClientViewModel(QObject):
     connect_sign = pyqtSignal(bool)
-    authorized = pyqtSignal(bool, int)
-    message = pyqtSignal(MessageModel)
-    edited_message = pyqtSignal(object)
-    undo_edit_message = pyqtSignal(MessageModel)
-    deleted_message = pyqtSignal(object)
-    undo_delete_message = pyqtSignal(MessageModel)
-    server_deleted_message = pyqtSignal(str)
-    server_edited_message = pyqtSignal(str, str)
-    founded_user = pyqtSignal(int, str)
-    not_founded_user = pyqtSignal(str)
+    authorized = pyqtSignal(object)
+    registered = pyqtSignal(object)
+    public_key = pyqtSignal(object)
+    founded_user = pyqtSignal(object)
+    user_chats = pyqtSignal(object)
+    sended_message = pyqtSignal(object)
+    message = pyqtSignal(object)
+    block_send_message = pyqtSignal(bool)
+    recipient_not_ready = pyqtSignal(bool)
+    local_deleted_message = pyqtSignal(str)
+    local_edited_message = pyqtSignal(str)
+    local_undo_deleted_message = pyqtSignal(str)
+    local_undo_edited_message = pyqtSignal(str)
+    server_deleted_message = pyqtSignal(object)
+    server_undo_deleted_message = pyqtSignal(object)
+    server_edited_message = pyqtSignal(object)
+    server_undo_edited_message = pyqtSignal(object)
     def __init__(self, client_service: BaseClientService, db: BaseClientMessageRepository) -> None:
         super().__init__()
         self.client_service = client_service
         self.client_service.connection.connect(self._get_connection_res)
+        self.client_service.registr.connect(self._get_registration_res)
         self.client_service.authorization.connect(self._get_authorization_res)
-        self.client_service.message.connect(self._get_send_message)
-        self.client_service.public_key_received.connect(self._on_public_key_received)
-        self.client_service.deleted.connect(self.server_delete_handle)
-        self.client_service.edited.connect(self.server_edit_handler)
-        self.client_service.founded_user.connect(self.handle_founded_user)
-        self.client_service.not_founded_user.connect(self.handle_not_founded_user)
+        self.client_service.key.connect(self._on_public_key_received)
+        self.client_service.deleted.connect(self.server_delete_message)
+        self.client_service.restore_delete.connect(self.server_undo_delete_message)
+        self.client_service.founded_user.connect(self.get_user_name)
+        self.client_service.message.connect(self._on_message_received)
+        self.client_service.edited.connect(self.server_edit_message)
+        self.client_service.restore_edit.connect(self.server_undo_edit_message)
         self.db = db
-        self.encrytion_keys: dict[int, BaseEncryption] = {}
         self.recipients_public_key: dict[int, str] = {}
+        self.users_name: dict[int, str] = {}
         self.command = LocalCommandManager()
+        self.server_actions: dict[str, ActionModel] = {}
+        self._undo_expected_operation = None
+        self._redo_expected_operation = None
         
     def connect(self, host: str, port: int) -> None:
         self.client_service.connect(host, port)
@@ -48,123 +68,291 @@ class ClientViewModel(QObject):
     def _get_connection_res(self, sig: bool) -> None:
         self.connect_sign.emit(sig)
 
-    def authorization(self, name: str, email: str) -> None:
-        self.my_name = name
-        self.client_service.authorize(name, email)
+    def authorization(self, email: str, password: str) -> None:
+        self.client_service.authorize(email, password)
 
-    def _get_authorization_res(self, sig: bool, user_id: int) -> None:
-        self.my_id = user_id
-        self.authorized.emit(sig, user_id)
+    def _get_authorization_res(self, model: RegAuthResult) -> None:
+        if model.success:
+            self.my_id = model.user_id
+            self.client_service.found_user(self.my_id)
+            self.authorized.emit(RegAuthResult(model.success, model.user_id, model.error))
+        elif not model.success and model.error == 'mistake_on_password':
+            self.authorized.emit(RegAuthResult(model.success, model.user_id, 'Ошибка в пароле'))
+        elif not model.success and model.error == 'no_such_user_auth':
+            self.authorized.emit(RegAuthResult(model.success, model.user_id, 'Пользователь не зарегистрирован'))
+        elif not model.success and model.error == 'invalid_auth_request_format':
+            self.authorized.emit(RegAuthResult(model.success, model.user_id, 'Ошибка при заполнении'))
 
-    def send_message(self, message: str, recipient_id: int, sender_name: str, encryption: str) -> None:
-        uuid = str(uuid4())
-        time_now = datetime.now()
-        if self.encrytion_keys.get(recipient_id, None) == None:    
-            fernet: BaseEncryption = EncryptionFactory.get_class(encryption)
-            fernet.generate_key()
-            self.encrytion_keys[recipient_id] = fernet
-        if encryption != "Без шифрования":
-            rsa = RSA.importKey(self.recipients_public_key[recipient_id])
-            cipher_rsa = PKCS1_OAEP.new(rsa)
-            new_message = self.encrytion_keys[recipient_id].encryption(message)
-            new_encryption = cipher_rsa.encrypt(self.encrytion_keys[recipient_id].key)
-            enc_key_str = base64.b64encode(new_encryption).decode('utf-8')
-        else:
-            new_message = message
-            enc_key_str = None
-        self.db.save_message(MessageModel(uuid, message, time_now, self.my_id, sender_name, recipient_id, encryption, enc_key_str))
-        self.client_service.send_message(uuid, new_message, recipient_id, sender_name, encryption, enc_key_str)
-        self.message.emit(MessageModel(uuid, message, time_now, self.my_id, sender_name, recipient_id, encryption, enc_key_str))
-        
-    def _get_send_message(self, message: MessageModel) -> None:
-        uuid = message.uuid
-        time = message.time
-        sender = message.sender
-        encryption = message.encryption
-        sender_name = message.sender_name
-        if encryption != "Без шифрования" and message.encryption_key is not None:
-            rsa_private = RSA.import_key(self.client_service.private_key)
-            cipher_rsa = PKCS1_OAEP.new(rsa_private)
-            enc_key = base64.b64decode(message.encryption_key)
-            enc_key_str = cipher_rsa.decrypt(enc_key).decode('utf-8')
-            fernet: BaseEncryption = EncryptionFactory.get_class(encryption)
-            fernet.key = enc_key_str
-            new_message = fernet.decryption(message.message)
-        else:
-            new_message = message.message
-            enc_key_str = None
-        message.message = new_message
-        self.db.save_message(message)
-        self.message.emit(message)
+    def registration(self, name: str, email: str, password: str) -> None:
+        self.client_service.registrate(name, email, password)
+
+    def _get_registration_res(self, model: RegAuthResult) -> None:
+        if model.success:
+            self.my_id = model.user_id
+            self.registered.emit(RegAuthResult(model.success, model.user_id, model.error))
+        elif not model.success and model.error == 'mistake_on_create_user':
+            self.registered.emit(RegAuthResult(model.success, model.user_id, 'Ошибка при создании пользователя'))
+        elif not model.success and model.error == 'invalid_reg_request_format':
+            self.registered.emit(RegAuthResult(model.success, model.user_id, 'Ошибка при заполнении'))
 
     def get_history(self, id_senders: int, id_recipient: int) -> list[MessageModel] | None:
-        self.client_service.request_public_key(id_recipient)
         return self.db.get_history(id_senders, id_recipient)
 
-    def get_user_chat(self, id_senders: int) -> dict[int, str] | None:
-        return self.db.get_user_chats(id_senders)
+    def get_public_key(self, id_recipient: int) -> None:
+        self.client_service.request_public_key(id_recipient)
 
-    def _on_public_key_received(self, public_key: str, recipient: int) -> None:
-        self.recipients_public_key[recipient] = public_key
+    def _on_public_key_received(self, model: PublicKeyResult) -> None:
+        if model.success:
+            self.recipients_public_key[model.recipient] = model.public_key
+        elif not model.success and model.error == 'no_public_key':
+            self.public_key.emit(PublicKeyResult(model.success, model.public_key, model.recipient, 'Пользователь не зарегистирован'))
 
-    def edit_message(self, message: str, id: str) -> None:
-        editor = LocalEditCommand(id, self.db, message)
-        editor.edit_message.connect(self.edit_message_handler)
-        editor.unded.connect(self.unded_edit_handler)
-        self.command.execute(editor)
-
-    def edit_message_handler(self, new_message: MessageModel | None) -> None:
-        self.client_service.send_edit_message(new_message.uuid, new_message.recipient, new_message.message)
-        self.edited_message.emit(new_message)
-
-    def unded_edit_handler(self, old_message: MessageModel) -> None:
-        self.client_service.send_edit_message(old_message.uuid, old_message.recipient, old_message.message)
-        self.undo_edit_message.emit(old_message)
-
-    def delete_message(self, id: str) -> None:
-        deleter = LocalDeleteCommand(id, self.db)
-        deleter.delete.connect(self.delete_message_handler)
-        deleter.unded.connect(self.unded_delete_handler)
-        self.command.execute(deleter)
-
-    def delete_message_handler(self, delete_message: MessageModel | None) -> None:
-        if delete_message:
-            self.client_service.send_delete_message(delete_message.uuid, delete_message.recipient)
-            self.deleted_message.emit(delete_message)
-
-    def unded_delete_handler(self, old_message: MessageModel) -> None:
-        if old_message.encryption != "Без шифрования":
-            rsa = RSA.importKey(self.recipients_public_key[old_message.recipient])
-            cipher_rsa = PKCS1_OAEP.new(rsa)
-            new_encryption = cipher_rsa.encrypt(self.encrytion_keys[old_message.recipient].key)
-            enc_key_str = base64.b64encode(new_encryption).decode('utf-8')
-            message = self.encrytion_keys[old_message.recipient].encryption(old_message.message)
+    def send_message(self, message: str, recipient_id: int, encryption: str) -> None:
+        time = datetime.now()
+        if self.users_name.get(self.my_id, None) != None:
+            if encryption != "Без шифрования":
+                if self.recipients_public_key.get(recipient_id, None) != None:
+                        uuid = str(uuid4())
+                        rsa = RSA.importKey(self.recipients_public_key[recipient_id])
+                        cipher_rsa = PKCS1_OAEP.new(rsa) 
+                        enc = EncryptionFactory.get_class(encryption)
+                        enc.generate_key()
+                        secret_key = base64.b64encode(cipher_rsa.encrypt(enc.key)).decode('utf-8')
+                        mes = MessageModel(uuid, message, time, self.my_id, self.users_name.get(self.my_id), 
+                                            recipient_id, encryption, secret_key)
+                        self.db.save_message(mes)
+                        self.sended_message.emit(mes)
+                        self.client_service.send_message(uuid, enc.encryption(message), recipient_id, self.users_name.get(self.my_id), 
+                                                encryption, secret_key)
+                else:
+                    self.recipient_not_ready.emit(True)
+            else:
+                uuid = str(uuid4())
+                mes = MessageModel(uuid, message, time, self.my_id, self.users_name.get(self.my_id), recipient_id, encryption, None)
+                self.db.save_message(mes)
+                self.sended_message.emit(mes)
+                self.client_service.send_message(uuid, message, recipient_id, self.users_name.get(self.my_id), None, None)
         else:
-            message = old_message.message
-            enc_key_str = old_message.encryption_key
-        self.client_service.send_message(old_message.uuid, message, old_message.recipient, old_message.sender_name,
-                    old_message.encryption, enc_key_str)
-        self.undo_delete_message.emit(old_message)
+            self.block_send_message.emit(True)
 
-    def undo(self) -> None:
-        self.command.undo()
+    def find_user(self, user_id: int):
+        self.client_service.found_user(user_id)
 
-    def redo(self) -> None:
-        self.command.redo()
+    def get_user_name(self, sig: FoundUserResult) -> None:
+        if sig.error:
+            self.founded_user.emit(sig)
+        else:
+            self.users_name[sig.id] = sig.name
+            self.founded_user.emit(sig)
 
-    def server_delete_handle(self, uuid: str) -> None:
-        self.db.delete_message(uuid)
-        self.server_deleted_message.emit(uuid)
+    def get_user_chat(self, sender_id: int) -> dict[int, str | None] | None:
+        chats = self.db.get_user_chats(sender_id)
+        return chats
 
-    def server_edit_handler(self, uuid: str, message: str) -> None:
-        self.db.edit_message(uuid, message)
-        self.server_edited_message.emit(uuid, message)
+    def _on_message_received(self, sig: MessageModel | MessageResult) -> None:
+        if isinstance(sig, MessageModel):
+            if sig.encryption != None and sig.encryption_key != None: 
+                pem = self.db.get_keys()[0]
+                rsa_key = RSA.import_key(pem)
+                cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                enc_key = base64.b64decode(sig.encryption_key)
+                enc_key_str = cipher_rsa.decrypt(enc_key).decode('utf-8')
+                fernet: BaseEncryption = EncryptionFactory.get_class(sig.encryption)
+                fernet.key = enc_key_str
+                new_message = fernet.decryption(sig.message)
+                sig.message = new_message
+                self.db.save_message(sig)
+                self.message.emit(sig)
+            else:
+                self.db.save_message(sig)
+                self.message.emit(sig)
+        elif isinstance(sig, MessageResult):
+            self.db.delete_message(sig.uuid)
+            self.message.emit(sig)
 
-    def found_user(self, id: int) -> None:
-        self.client_service.found_user(id)
+    def user_delete_message(self, uuid: str) -> None:
+        if self._undo_expected_operation is None and self._redo_expected_operation is None:
+            deleter = LocalDeleteCommand(uuid, self.db)
+            deleter.delete.connect(self.local_delete_message)
+            deleter.unded.connect(self.local_undo_delete_message)
+            if self.command.execute(deleter):
+                id_attempt = str(uuid4())
+                self.client_service.send_delete_message(uuid, id_attempt)
+                self.server_actions[id_attempt] = ActionModel("undo", deleter)
 
-    def handle_not_founded_user(self, status: str) -> None:
-        self.not_founded_user.emit(status)
+    def local_delete_message(self, sig: MessageModel) -> None:
+        self.local_deleted_message.emit(sig.uuid)
 
-    def handle_founded_user(self, id: int, name: str) -> None:
-        self.founded_user.emit(id, name)
+    def local_undo_delete_message(self, sig: MessageModel) -> None:
+        self.local_undo_deleted_message.emit(sig.uuid)
+
+    def server_delete_message(self, res: DeleteResult) -> None:
+        if not res.success:
+            com: ActionModel = self.server_actions[res.id_attempt]
+            self.command.undo_current_command(com.object)
+            del self.server_actions[res.id_attempt]
+        elif res.id_attempt not in self.server_actions:
+            self.db.delete_message(res.uuid)
+            self.server_deleted_message.emit(res)
+        else:
+            del self.server_actions[res.id_attempt]
+        if res.id_attempt == self._redo_expected_operation:
+            self._redo_expected_operation = None
+  
+    def server_undo_delete_message(self, res: RestoreResult) -> None:
+        if not res.success:
+            com: ActionModel = self.server_actions[res.id_attempt]
+            self.command.execute_current_command(com.object)
+            del self.server_actions[res.id_attempt]
+        elif res.id_attempt not in self.server_actions:
+            if res.message.encryption != None and res.message.encryption_key != None: 
+                pem = self.db.get_keys()[0]
+                rsa_key = RSA.import_key(pem)
+                cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                enc_key = base64.b64decode(res.message.encryption_key)
+                enc_key_str = cipher_rsa.decrypt(enc_key).decode('utf-8')
+                fernet: BaseEncryption = EncryptionFactory.get_class(res.message.encryption)
+                fernet.key = enc_key_str
+                new_message = fernet.decryption(res.message.message)
+                res.message.message = new_message
+            self.db.save_message(res.message)
+            self.server_undo_deleted_message.emit(res)
+        else:
+            del self.server_actions[res.id_attempt]
+        if self._undo_expected_operation == res.id_attempt:
+            self._undo_expected_operation = None
+
+    def user_edit_message(self, uuid: str,  message: str) -> None:
+        if self._undo_expected_operation is None and self._redo_expected_operation is None:
+            editer = LocalEditCommand(uuid, self.db, message)
+            editer.edit_message.connect(self.local_edit_message)
+            editer.unded.connect(self.local_undo_edit_message)
+            id_attempt = str(uuid4())
+            if self.command.execute(editer):
+                if editer.new_message.encryption != "Без шифрования":
+                    rsa_key = RSA.import_key(self.recipients_public_key[editer.new_message.recipient])
+                    fernet: BaseEncryption = EncryptionFactory.get_class(editer.new_message.encryption)
+                    fernet.generate_key()
+                    new_message = fernet.encryption(editer.new_message.message)
+                    cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                    enc_key = base64.b64encode(cipher_rsa.encrypt(fernet.key))
+                    enc_key_str = enc_key.decode('utf-8')
+                    self.client_service.send_edit_message(editer.new_message.uuid, new_message, 
+                                                        editer.new_message.encryption, enc_key_str, id_attempt)
+                else:
+                    self.client_service.send_edit_message(editer.new_message.uuid, editer.new_message.message, 
+                                                        editer.new_message.encryption, editer.new_message.encryption_key, 
+                                                        id_attempt)
+                self.server_actions[id_attempt] = ActionModel("undo", editer)
+
+    def local_edit_message(self, sig: MessageModel) -> None:
+        self.local_edited_message.emit(sig.uuid)
+
+    def local_undo_edit_message(self, sig: MessageModel) -> None:
+        self.local_undo_edited_message.emit(sig.uuid)
+
+    def server_edit_message(self, res: EditMessageResult) -> None:
+        if not res.success:
+            com: ActionModel = self.server_actions[res.id_attempt]
+            self.command.undo_current_command(com.object)
+            del self.server_actions[res.id_attempt]
+        elif res.sender != self.my_id:
+            if res.encryption == "Без шифрования":
+                self.db.edit_message(res.uuid, res.message)
+            elif res.encryption != "Без шифрования":
+                pem = self.db.get_keys()[0]
+                rsa_key = RSA.import_key(pem)
+                cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                enc_key = base64.b64decode(res.encryption_key)
+                enc_key_str = cipher_rsa.decrypt(enc_key).decode('utf-8')
+                fernet: BaseEncryption = EncryptionFactory.get_class(res.encryption)
+                fernet.key = enc_key_str
+                new_message = fernet.decryption(res.message)
+                res.message = new_message
+                self.db.edit_message(res.uuid, res.message)
+        else:
+            del self.server_actions[res.id_attempt]
+        self.server_edited_message.emit(res)
+        if res.id_attempt == self._redo_expected_operation:
+            self._redo_expected_operation = None
+
+    def server_undo_edit_message(self, res: RestoreResult) -> None:
+        if not res.success:
+            com: ActionModel = self.server_actions[res.id_attempt]
+            self.command.execute_current_command(com.object)
+            del self.server_actions[res.id_attempt]
+        elif res.message.sender != self.my_id:
+            if res.message.encryption == "Без шифрования":
+                self.db.edit_message(res.message.uuid, res.message.message)
+            elif res.message.encryption != "Без шифрования":
+                pem = self.db.get_keys()[0]
+                rsa_key = RSA.import_key(pem)
+                cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                enc_key = base64.b64decode(res.message.encryption_key)
+                enc_key_str = cipher_rsa.decrypt(enc_key).decode('utf-8')
+                fernet: BaseEncryption = EncryptionFactory.get_class(res.message.encryption)
+                fernet.key = enc_key_str
+                new_message = fernet.decryption(res.message.message)
+                res.message.message = new_message
+                self.db.edit_message(res.message.uuid, res.message.message)
+        else:
+            del self.server_actions[res.id_attempt]
+        if self._undo_expected_operation == res.id_attempt:
+            self._undo_expected_operation = None
+        self.server_undo_edited_message.emit(res)
+
+    def undo_entry_point_operations(self) -> None:
+        id_attempt = str(uuid4())
+        if self._undo_expected_operation is None and self._redo_expected_operation is None:
+            point = self.command.undo()
+            if isinstance(point, LocalDeleteCommand):
+                self.server_actions[id_attempt] = ActionModel("redo", point)
+                self._undo_expected_operation = id_attempt
+                self.client_service.send_restore_delete_message(point.id, id_attempt)
+            elif isinstance(point, LocalEditCommand):
+                if point.new_message.encryption == "Без шифрования":
+                    self.server_actions[id_attempt] = ActionModel("redo", point)
+                    self._undo_expected_operation = id_attempt
+                    self.client_service.send_restore_edit_message(point.new_message.uuid, point.new_message.message, 
+                                                                point.new_message.encryption, point.new_message.encryption_key,
+                                                                id_attempt)
+                elif point.new_message.encryption != "Без шифрования":
+                    rsa_key = RSA.import_key(self.recipients_public_key[point.new_message.recipient])
+                    fernet: BaseEncryption = EncryptionFactory.get_class(point.new_message.encryption)
+                    fernet.generate_key()
+                    new_message = fernet.encryption(point.new_message.message)
+                    cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                    enc_key = base64.b64encode(cipher_rsa.encrypt(fernet.key))
+                    enc_key_str = enc_key.decode('utf-8')
+                    self.server_actions[id_attempt] = ActionModel("redo", point)
+                    self._undo_expected_operation = id_attempt
+                    self.client_service.send_restore_edit_message(point.new_message.uuid, new_message, point.new_message.encryption, 
+                                                                enc_key_str, id_attempt)
+
+    def redo_entry_point_operations(self):
+        id_attempt = str(uuid4())
+        if self._undo_expected_operation is None and self._redo_expected_operation is None:
+            point = self.command.redo()
+            if isinstance(point, LocalDeleteCommand):
+                self.server_actions[id_attempt] = ActionModel("undo", point)
+                self._redo_expected_operation = id_attempt
+                self.client_service.send_delete_message(point.id, id_attempt)
+            elif isinstance(point, LocalEditCommand):
+                if point.new_message.encryption == "Без шифрования":
+                    self.server_actions[id_attempt] = ActionModel("undo", point)
+                    self._redo_expected_operation = id_attempt
+                    self.client_service.send_edit_message(point.new_message.uuid, point.new_message.message, 
+                                                        point.new_message.encryption, point.new_message.encryption_key,
+                                                        id_attempt)
+                elif point.new_message.encryption != "Без шифрования":
+                    rsa_key = RSA.import_key(self.recipients_public_key[point.new_message.recipient])
+                    fernet: BaseEncryption = EncryptionFactory.get_class(point.new_message.encryption)
+                    fernet.generate_key()
+                    new_message = fernet.encryption(point.new_message.message)
+                    cipher_rsa = PKCS1_OAEP.new(rsa_key)
+                    enc_key = base64.b64encode(cipher_rsa.encrypt(fernet.key))
+                    enc_key_str = enc_key.decode('utf-8')
+                    self.server_actions[id_attempt] = ActionModel("undo", point)
+                    self._redo_expected_operation = id_attempt
+                    self.client_service.send_edit_message(point.new_message.uuid, new_message, 
+                                                        point.new_message.encryption, enc_key_str, id_attempt)

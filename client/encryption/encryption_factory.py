@@ -1,5 +1,5 @@
-from typing import Callable
-from .base_encryption import BaseEncryption
+from typing                import Callable
+from .base_encryption      import BaseEncryption
 
 
 class EncryptionFactory:

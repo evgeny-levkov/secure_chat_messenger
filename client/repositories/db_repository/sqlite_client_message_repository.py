@@ -1,6 +1,5 @@
-from ..base_client_message_repository import BaseClientMessageRepository
-from common.models.message_model import MessageModel
-from common.models.user_model import UserModel
+from ..base_client_message_repository     import BaseClientMessageRepository
+from common.models.message_model          import MessageModel
 import sqlite3
 import datetime
 
@@ -37,10 +36,15 @@ class SqLiteClientMessageRepository(BaseClientMessageRepository):
         return res
 
     def save_message(self, message: MessageModel) -> None:
-        cur = self.conn.cursor()
-        cur.execute('insert into messages(uuid, message, time, sender, sender_name, recipient, encryption) values (?, ?, ?, ?, ?, ?, ?) ' \
-        'ON CONFLICT (uuid) DO NOTHING', (message.uuid, message.message, message.time, message.sender, message.sender_name, message.recipient, message.encryption))
-        self.conn.commit()
+        try:
+            cur = self.conn.cursor()
+            cur.execute('insert into messages(uuid, message, time, sender, sender_name, recipient, encryption) values (?, ?, ?, ?, ?, ?, ?) ' \
+            'ON CONFLICT (uuid) DO NOTHING', (message.uuid, message.message, message.time, message.sender, message.sender_name, message.recipient, message.encryption))
+            self.conn.commit()
+            return True
+        except Exception as e:
+            print(f'Ошибка сохранения сообщения: {e}')
+            return False
 
     def get_user_chats(self, id_senders: int) -> dict[int, str] | None:
         res = {}

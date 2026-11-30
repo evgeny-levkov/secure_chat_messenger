@@ -1,6 +1,5 @@
-import asyncio
-from typing import Callable
 from ..interfaces.base_observer import BaseObserver
+import asyncio
 
 
 class TcpServer():

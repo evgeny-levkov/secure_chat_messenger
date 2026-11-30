@@ -1,6 +1,6 @@
-from PyQt6.QtWidgets import QWidget
-from PyQt6.QtGui import QPainter, QBrush, QPen, QColor, QFont
-from PyQt6.QtCore import Qt, QPoint
+from PyQt6.QtWidgets      import QWidget
+from PyQt6.QtGui          import QPainter, QBrush, QPen, QColor, QFont
+from PyQt6.QtCore         import Qt, QPoint
 
 
 class AvatarWidget(QWidget):

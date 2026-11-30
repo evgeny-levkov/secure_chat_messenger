@@ -1,10 +1,9 @@
-from abc import ABC, abstractmethod
-from common.models.message_model import MessageModel
-from common.models.user_model import UserModel
+from abc                              import ABC, abstractmethod
+from common.models.message_model      import MessageModel
 
 
 class BaseClientMessageRepository(ABC):
-    def __init__(self, db: str):
+    def __init__(self, db: str) -> None:
         pass
 
     @abstractmethod
@@ -12,7 +11,7 @@ class BaseClientMessageRepository(ABC):
         pass
 
     @abstractmethod
-    def save_message(self, message: MessageModel) -> None:
+    def save_message(self, message: MessageModel) -> bool:
         pass
 
     @abstractmethod

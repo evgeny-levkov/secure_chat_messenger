@@ -1,11 +1,12 @@
 from PyQt6.QtCore import QObject
 
+
 class BaseCommand(QObject):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
-    def execute(self) -> None:
+    def execute(self) -> bool:
         raise NotImplementedError()
 
-    def undo(self) -> None:
+    def undo(self) -> bool:
         raise NotImplementedError()

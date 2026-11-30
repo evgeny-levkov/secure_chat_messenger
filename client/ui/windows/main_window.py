@@ -1,7 +1,7 @@
-from PyQt6.QtWidgets import QMainWindow, QStackedWidget
-from .auth_window import AuthWindow
-from .chat_window import ChatWindow
-from ...viewmodel.client_viewmodel import ClientViewModel
+from PyQt6.QtWidgets                    import QMainWindow, QStackedWidget
+from .auth_window                       import AuthWindow
+from .chat_window                       import ChatWindow
+from ...viewmodel.client_viewmodel      import ClientViewModel
 
 
 class MainWindow(QMainWindow):

@@ -1,5 +1,5 @@
-from .encryption_factory import EncryptionFactory
-from .base_encryption import BaseEncryption
+from .encryption_factory      import EncryptionFactory
+from .base_encryption         import BaseEncryption
 
 
 @EncryptionFactory.register_encryption('Без шифрования')

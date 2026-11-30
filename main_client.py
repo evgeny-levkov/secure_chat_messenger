@@ -1,11 +1,10 @@
-from PyQt6.QtWidgets import QApplication
-from client.ui.windows.main_window import MainWindow
-from client.viewmodel.client_viewmodel import ClientViewModel
-from client.services.tcp_client_service import TcpClientService
-from client.repositories.db_repository.sqlite_client_message_repository import SqLiteClientMessageRepository
-from Cryptodome.PublicKey import RSA
+from PyQt6.QtWidgets                                                         import QApplication
+from client.ui.windows.main_window                                           import MainWindow
+from client.viewmodel.client_viewmodel                                       import ClientViewModel
+from client.services.tcp_client_service                                      import TcpClientService
+from client.repositories.db_repository.sqlite_client_message_repository      import SqLiteClientMessageRepository
+from Cryptodome.PublicKey                                                    import RSA
 import sys
-import asyncio
 
 
 def main():

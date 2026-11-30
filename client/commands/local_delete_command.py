@@ -1,7 +1,7 @@
-from .base_command import BaseCommand
-from ..repositories.base_client_message_repository import BaseClientMessageRepository
-from PyQt6.QtCore import pyqtSignal
-from common.models.message_model import MessageModel
+from .base_command                                      import BaseCommand
+from ..repositories.base_client_message_repository      import BaseClientMessageRepository
+from PyQt6.QtCore                                       import pyqtSignal
+from common.models.message_model                        import MessageModel
 
 
 class LocalDeleteCommand(BaseCommand):
@@ -13,14 +13,19 @@ class LocalDeleteCommand(BaseCommand):
         self.db = db
         self._saved_massege = None
 
-    def execute(self) -> None:
+    def execute(self) -> bool:
         deleted = self.db.delete_message(self.id)
         if isinstance(deleted, MessageModel):
             self._saved_massege = deleted
+            self.delete.emit(self._saved_massege)
+            return True
         else:
-            pass
-        self.delete.emit(self._saved_massege)
-
-    def undo(self) -> None:
-        self.db.save_message(self._saved_massege)
-        self.unded.emit(self._saved_massege)
+            return False
+        
+    def undo(self) -> bool:
+        flag = self.db.save_message(self._saved_massege)
+        if flag:
+            self.unded.emit(self._saved_massege)
+            return True
+        else:
+            return False

@@ -1,7 +1,7 @@
-from PyQt6.QtWidgets import QWidget, QHBoxLayout
-from ...viewmodel.client_viewmodel import ClientViewModel
-from client.ui.panels.chat_list_panel import ChatListPanel
-from client.ui.panels.current_chat_panel import CurrentChatPanel
+from PyQt6.QtWidgets                          import QWidget, QHBoxLayout
+from ...viewmodel.client_viewmodel            import ClientViewModel
+from client.ui.panels.chat_list_panel         import ChatListPanel
+from client.ui.panels.current_chat_panel      import CurrentChatPanel
 
 
 class ChatWindow(QWidget):
@@ -22,4 +22,5 @@ class ChatWindow(QWidget):
         self.setLayout(self.main_box)
 
     def conect_current_chat(self, current_id: int) -> None:
+        self.viewmodel.get_public_key(current_id)
         self.current_chat_panel.get_history(current_id)

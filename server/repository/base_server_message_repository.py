@@ -1,10 +1,10 @@
-from abc import ABC, abstractmethod
-from common.models.message_model import MessageModel
-from common.models.user_model import UserModel
+from abc                              import ABC, abstractmethod
+from common.models.message_model      import MessageModel
+from common.models.user_model         import UserModel
 
 
 class BaseMessageRepository(ABC):
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     @abstractmethod
@@ -24,7 +24,7 @@ class BaseMessageRepository(ABC):
         pass
 
     @abstractmethod
-    def add_new_user(self, name: str, email: str, public_key: str) -> int |  None:
+    def add_new_user(self, name: str, email: str, public_key: str, hash_password: str) -> int |  None:
         pass
 
     @abstractmethod
@@ -36,9 +36,17 @@ class BaseMessageRepository(ABC):
          pass
 
     @abstractmethod
-    def edit_message(self, id: str, message: str) -> tuple[MessageModel, MessageModel] | None:
+    def edit_message(self, id: str, message: str, encryption: str, encryption_key: str) -> tuple[MessageModel, MessageModel] | None:
          pass
 
     @abstractmethod
     def found_user(self, id: int) -> UserModel | None:
+        pass
+
+    @abstractmethod
+    def check_message_user(self, id: int) -> int | None:
+        pass
+
+    @abstractmethod
+    def restore_message(self, uuid: str) -> MessageModel | None:
         pass

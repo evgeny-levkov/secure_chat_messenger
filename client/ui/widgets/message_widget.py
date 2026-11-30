@@ -1,7 +1,7 @@
-from PyQt6.QtWidgets import QWidget
-from common.models.message_model import MessageModel
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QHBoxLayout, QSizePolicy
-from .avatar_widget import AvatarWidget
+from PyQt6.QtWidgets                  import QWidget
+from common.models.message_model      import MessageModel
+from PyQt6.QtWidgets                  import QLabel, QVBoxLayout, QHBoxLayout, QSizePolicy
+from .avatar_widget                   import AvatarWidget
 
 
 class MessageWidget(QWidget):

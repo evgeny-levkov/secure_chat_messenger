@@ -1,5 +1,5 @@
-from .tcp_client_worker import TcpClientWorker
-from PyQt6.QtCore import QThread
+from .tcp_client_worker      import TcpClientWorker
+from PyQt6.QtCore            import QThread
 import asyncio
 
 

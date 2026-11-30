@@ -1,6 +1,6 @@
-from cryptography.fernet import Fernet
-from .base_encryption import BaseEncryption
-from .encryption_factory import EncryptionFactory
+from cryptography.fernet      import Fernet
+from .base_encryption         import BaseEncryption
+from .encryption_factory      import EncryptionFactory
 
 
 @EncryptionFactory.register_encryption('Fernet')
