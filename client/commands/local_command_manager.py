@@ -36,15 +36,17 @@ class LocalCommandManager():
         else:
             return None
 
-    def execute_current_command(self, command: BaseCommand) -> bool:
+    def execute_current_command(self, command: BaseCommand) -> BaseCommand | None:
         if command in self.redo_stack:
             flag = command.execute()
             if flag:
                 self.redo_stack.pop(self.redo_stack.index(command))
                 self.undo_stack.append(command)
-            return command
+                return command
+            else:
+                return None
         else:
-            return False
+            return None
 
     def undo_current_command(self, command: BaseCommand) -> bool:
         if command in self.undo_stack:

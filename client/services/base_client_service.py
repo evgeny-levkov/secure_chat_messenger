@@ -44,7 +44,7 @@ class BaseClientService(QObject):
     def send_edit_message(self, uuid: str, message: str, encryption: str, encryption_key: str, id_attempt: str) -> None:
         raise NotImplementedError
 
-    def found_user(self, id) -> None:
+    def found_user(self, id: int) -> None:
         raise NotImplementedError
 
     def send_restore_delete_message(self, uuid: str, id_attempt: str) -> None:

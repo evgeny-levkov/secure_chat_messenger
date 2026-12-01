@@ -5,7 +5,7 @@ from .status_factory                 import StatusFactory
 
 @StatusFactory.register_handler(['auth_success', 'mistake_on_password', 'no_such_user_auth', 'invalid_auth_request_format'])
 class AuthStatusHandler(BaseStatusHandler):
-    def __init__(self, dict_server_answer) -> None:
+    def __init__(self, dict_server_answer: dict) -> None:
         super().__init__(dict_server_answer)
         self.signal = "authorization"
 

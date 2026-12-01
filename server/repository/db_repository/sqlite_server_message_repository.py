@@ -151,7 +151,7 @@ class SqLiteServerMessageRepository(BaseMessageRepository):
             print(f'Нет такого user: {e}')
             return None
 
-    def check_message_user(self, id: int) -> int | None:
+    def check_message_user(self, id: str) -> int | None:
         try:
             cur = self.conn.cursor()
             output = cur.execute('SELECT sender FROM messages WHERE uuid = ?', ((id,))).fetchone()

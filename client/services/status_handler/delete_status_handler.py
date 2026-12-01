@@ -6,7 +6,7 @@ from .status_factory               import StatusFactory
 @StatusFactory.register_handler(['delete_message', 'mistake_on_delete_message', 'no_rights_delete', 'no_such_message_delete', 
                                  'login_wasnt_successful_delete','invalid_delete_request_format'])
 class DeleteStatusHandler(BaseStatusHandler):
-    def __init__(self, dict_server_answer) -> None:
+    def __init__(self, dict_server_answer: dict) -> None:
         super().__init__(dict_server_answer)
         self.signal = "deleted"
 

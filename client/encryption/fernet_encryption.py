@@ -5,7 +5,7 @@ from .encryption_factory      import EncryptionFactory
 
 @EncryptionFactory.register_encryption('Fernet')
 class FernetEncryption(BaseEncryption):
-    def __init__(self, key=None) -> None:
+    def __init__(self, key: bytes | str | None = None) -> None:
         self.key = key
 
     def generate_key(self) -> None:

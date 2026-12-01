@@ -136,7 +136,7 @@ class CurrentChatPanel(QWidget):
             menu.close()
             self.viewmodel.user_delete_message(item.data(Qt.ItemDataRole.UserRole))
 
-    def update_changed_messages(self, *args) -> None:
+    def update_changed_messages(self, *args: object) -> None:
         if self.selected_user_id is not None:
             self.get_history(self.selected_user_id)
         else:

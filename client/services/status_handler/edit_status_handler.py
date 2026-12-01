@@ -6,7 +6,7 @@ from .status_factory                     import StatusFactory
 @StatusFactory.register_handler(['edit_message', 'mistake_on_edit_message', 'no_rights_edit', 'no_such_message_edit', 
                                  'login_wasnt_successful_edit','invalid_edit_request_format'])
 class EditStatusHandler(BaseStatusHandler):
-    def __init__(self, dict_server_answer) -> None:
+    def __init__(self, dict_server_answer: dict) -> None:
         super().__init__(dict_server_answer)
         self.signal = "edited"
 

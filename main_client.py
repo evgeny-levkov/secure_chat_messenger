@@ -7,7 +7,7 @@ from Cryptodome.PublicKey                                                    imp
 import sys
 
 
-def main():
+def main() -> None:
     app = QApplication(sys.argv)
     with open('style.css', 'r', encoding='utf-8') as f:
         app.setStyleSheet(f.read())

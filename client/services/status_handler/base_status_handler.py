@@ -8,5 +8,5 @@ class BaseStatusHandler(ABC):
         self.signal = None
 
     @abstractmethod
-    def form_answer(self):
+    def form_answer(self) -> object:
         pass

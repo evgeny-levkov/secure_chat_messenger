@@ -63,6 +63,7 @@ class TcpClientService(BaseClientService):
         self.tcp_worker.write(send_message)
 
     def _on_message_recive(self, server_answer: str | bool) -> None:
+        handler = None
         dict_server_answer: dict = json.loads(server_answer)
         if dict_server_answer.get('status', None) != None:
             handler = self.factory.get_class(dict_server_answer['status'], dict_server_answer)
@@ -70,7 +71,9 @@ class TcpClientService(BaseClientService):
             handler = self.factory.get_class('message', dict_server_answer)
         if handler is not None:
             sig = self.mapping[handler.signal]
-            sig.emit(handler.form_answer())
+            ans = handler.form_answer()
+            if ans is not None:
+                sig.emit(ans)
 
     def send_delete_message(self, uuid: str, id_attempt: str) -> None:
         send_message = json.dumps({'status': 'delete_message', 'uuid': uuid, 'id_attempt': id_attempt})
@@ -90,6 +93,6 @@ class TcpClientService(BaseClientService):
                                    'encryption': encryption, 'encryption_key': encryption_key, 'id_attempt': id_attempt})
         self.tcp_worker.write(send_message)
 
-    def found_user(self, id) -> None:
+    def found_user(self, id: int) -> None:
         found_user_message = json.dumps({'status': 'found_user', 'id': id})
         self.tcp_worker.write(found_user_message)

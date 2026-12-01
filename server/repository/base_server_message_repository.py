@@ -44,7 +44,7 @@ class BaseMessageRepository(ABC):
         pass
 
     @abstractmethod
-    def check_message_user(self, id: int) -> int | None:
+    def check_message_user(self, id: str) -> int | None:
         pass
 
     @abstractmethod

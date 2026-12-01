@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 
 class BaseEncryption(ABC):
-    def __init__(self, key=None) -> None:
+    def __init__(self, key: bytes | str | None = None) -> None:
         self.key = key
         
     @abstractmethod

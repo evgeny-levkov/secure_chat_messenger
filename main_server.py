@@ -4,7 +4,7 @@ from server.services.chat_manager                                          impor
 import asyncio
 
 
-async def main():
+async def main() -> None:
     db = SqLiteServerMessageRepository('server.db')
     server = TcpServer()
     manager = ChatManager(server, db)

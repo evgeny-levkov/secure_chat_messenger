@@ -135,7 +135,7 @@ class ClientViewModel(QObject):
         else:
             self.block_send_message.emit(True)
 
-    def find_user(self, user_id: int):
+    def find_user(self, user_id: int) -> None:
         self.client_service.found_user(user_id)
 
     def get_user_name(self, sig: FoundUserResult) -> None:
@@ -329,7 +329,7 @@ class ClientViewModel(QObject):
                     self.client_service.send_restore_edit_message(point.new_message.uuid, new_message, point.new_message.encryption, 
                                                                 enc_key_str, id_attempt)
 
-    def redo_entry_point_operations(self):
+    def redo_entry_point_operations(self) -> None:
         id_attempt = str(uuid4())
         if self._undo_expected_operation is None and self._redo_expected_operation is None:
             point = self.command.redo()

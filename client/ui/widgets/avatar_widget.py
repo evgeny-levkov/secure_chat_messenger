@@ -1,6 +1,7 @@
 from PyQt6.QtWidgets      import QWidget
 from PyQt6.QtGui          import QPainter, QBrush, QPen, QColor, QFont
 from PyQt6.QtCore         import Qt, QPoint
+from PyQt6.QtGui          import QPaintEvent
 
 
 class AvatarWidget(QWidget):
@@ -9,7 +10,7 @@ class AvatarWidget(QWidget):
         self.name = name[0].upper() if name != None and name != "" else "U"
         self.setFixedSize(36, 36)
 
-    def paintEvent(self, event) -> None:
+    def paintEvent(self, event: QPaintEvent) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 

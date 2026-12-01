@@ -5,7 +5,7 @@ from .status_factory                   import StatusFactory
 
 @StatusFactory.register_handler(['take_user_name', 'user_not_founded'])
 class FoundStatusHandler(BaseStatusHandler):
-    def __init__(self, dict_server_answer) -> None:
+    def __init__(self, dict_server_answer: dict) -> None:
         super().__init__(dict_server_answer)
         self.signal = "founded_user"
 

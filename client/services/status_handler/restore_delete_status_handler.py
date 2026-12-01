@@ -7,11 +7,11 @@ from .status_factory                   import StatusFactory
 @StatusFactory.register_handler(['restored_delete_message', 'mistake_on_restore_delete_message', 'no_rights_restore_delete', 'no_such_message_restore_delete', 
                                  'login_wasnt_successful_restore_delete','invalid_restore_request_format_delete'])
 class RestoreDeleteStatusHandler(BaseStatusHandler):
-    def __init__(self, dict_server_answer) -> None:
+    def __init__(self, dict_server_answer: dict) -> None:
         super().__init__(dict_server_answer)
         self.signal = "restore_delete"
 
-    def form_answer(self) -> RestoreResult:
+    def form_answer(self) -> RestoreResult | None:
         if self.dict_server_answer.get('status', None) == 'restored_delete_message':
             message: dict = self.dict_server_answer.get('message', None)
             if message is not None:

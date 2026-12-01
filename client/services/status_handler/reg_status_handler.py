@@ -5,7 +5,7 @@ from .status_factory                 import StatusFactory
 
 @StatusFactory.register_handler(['reg_success', 'mistake_on_create_user', 'invalid_reg_request_format'])
 class RegStatusHandler(BaseStatusHandler):
-    def __init__(self, dict_server_answer) -> None:
+    def __init__(self, dict_server_answer: dict) -> None:
         super().__init__(dict_server_answer)
         self.signal = "registr"
 

@@ -35,7 +35,7 @@ class SqLiteClientMessageRepository(BaseClientMessageRepository):
             return None
         return res
 
-    def save_message(self, message: MessageModel) -> None:
+    def save_message(self, message: MessageModel) -> bool:
         try:
             cur = self.conn.cursor()
             cur.execute('insert into messages(uuid, message, time, sender, sender_name, recipient, encryption) values (?, ?, ?, ?, ?, ?, ?) ' \
