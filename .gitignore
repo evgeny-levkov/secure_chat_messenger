@@ -4,3 +4,7 @@ greenhouse_sensors.db*.db
 /build
 /dist
 SecureChatClient.spec
+/venv/
+*__pycache*
+AGENTS.md
+chat_review.txt
