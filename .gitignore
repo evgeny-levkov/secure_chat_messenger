@@ -1,3 +1,6 @@
 chaaat.txt
 greenhouse_sensors.db*.db
 *.db
+/build
+/dist
+SecureChatClient.spec

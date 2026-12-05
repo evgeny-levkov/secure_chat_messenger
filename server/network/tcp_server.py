@@ -47,7 +47,7 @@ class TcpServer():
 
     async def start(self) -> None:
         """Ассинхронный запуск сервера с передачей функции чтения подключившихся клиентов"""
-        self.server = await asyncio.start_server(self.client_read, '127.0.0.1', 8888)
+        self.server = await asyncio.start_server(self.client_read, '83.141.82.51', 8888)
 
     def add_observer(self, observer: BaseObserver) -> None:
         """Добавляем наблюдателя"""

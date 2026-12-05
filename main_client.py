@@ -5,11 +5,13 @@ from client.services.tcp_client_service                                      imp
 from client.repositories.db_repository.sqlite_client_message_repository      import SqLiteClientMessageRepository
 from Cryptodome.PublicKey                                                    import RSA
 import sys
+import os
 
 
 def main() -> None:
     app = QApplication(sys.argv)
-    with open('style.css', 'r', encoding='utf-8') as f:
+    CSS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "style.css")
+    with open(CSS_PATH, 'r', encoding='utf-8') as f:
         app.setStyleSheet(f.read())
     if len(sys.argv) > 1:
         db = SqLiteClientMessageRepository(sys.argv[1])
@@ -25,7 +27,7 @@ def main() -> None:
         client_service = TcpClientService(public_key, private_key)
         db.save_keys(private_key, public_key)
     viewmodel = ClientViewModel(client_service, db)
-    viewmodel.connect('127.0.0.1', 8888)
+    viewmodel.connect('83.141.82.51', 8888)
     wnd = MainWindow(viewmodel)
     wnd.show()
 
